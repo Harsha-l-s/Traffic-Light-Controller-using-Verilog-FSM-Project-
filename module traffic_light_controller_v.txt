@@ -1,0 +1,79 @@
+module traffic_light_controller (
+    input clk,              // system clock
+    input reset,            // active high reset
+    output reg [2:0] roadA, // traffic lights for Road A (R,Y,G)
+    output reg [2:0] roadB  // traffic lights for Road B (R,Y,G)
+);
+
+    // State encoding
+    typedef enum logic [1:0] {
+        S0 = 2'b00, // Road A: Green, Road B: Red
+        S1 = 2'b01, // Road A: Yellow, Road B: Red
+        S2 = 2'b10, // Road A: Red, Road B: Green
+        S3 = 2'b11  // Road A: Red, Road B: Yellow
+    } state_t;
+
+    state_t current_state, next_state;
+
+    // Counter for timing
+    reg [3:0] timer; // 4-bit counter (can count up to 15)
+
+    // Sequential logic: state & counter update
+    always @(posedge clk or posedge reset) begin
+        if (reset) begin
+            current_state <= S0;
+            timer <= 0;
+        end else begin
+            if (timer == 0) begin
+                current_state <= next_state; // move to next state
+                case (next_state)
+                    S0: timer <= 10; // Green A
+                    S1: timer <= 3;  // Yellow A
+                    S2: timer <= 10; // Green B
+                    S3: timer <= 3;  // Yellow B
+                endcase
+            end else begin
+                timer <= timer - 1;
+            end
+        end
+    end
+
+    // Next state logic
+    always @(*) begin
+        case (current_state)
+            S0: next_state = S1; // A Green → A Yellow
+            S1: next_state = S2; // A Yellow → B Green
+            S2: next_state = S3; // B Green → B Yellow
+            S3: next_state = S0; // B Yellow → A Green
+            default: next_state = S0;
+        endcase
+    end
+
+    // Output logic
+    always @(*) begin
+        case (current_state)
+            S0: begin // A Green, B Red
+                roadA = 3'b001; // G=1
+                roadB = 3'b100; // R=1
+            end
+            S1: begin // A Yellow, B Red
+                roadA = 3'b010; // Y=1
+                roadB = 3'b100; // R=1
+            end
+            S2: begin // A Red, B Green
+                roadA = 3'b100; // R=1
+                roadB = 3'b001; // G=1
+            end
+            S3: begin // A Red, B Yellow
+                roadA = 3'b100; // R=1
+                roadB = 3'b010; // Y=1
+            end
+            default: begin
+                roadA = 3'b100; // default Red
+                roadB = 3'b100; 
+            end
+        endcase
+    end
+
+endmodule
+
